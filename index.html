@@ -1,0 +1,510 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS | Personal AI</title>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #080d18;
+  color: #e4efff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+header {
+  padding: 28px 7%;
+  border-bottom: 1px solid #1b2940;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 4px;
+  color: #d9edff;
+}
+
+header p {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #7890ad;
+}
+
+main {
+  max-width: 950px;
+  width: 90%;
+  margin: auto;
+  padding: 45px 0;
+  text-align: center;
+}
+
+.clock {
+  color: #91a9c8;
+  font-size: 17px;
+  margin: 20px;
+}
+
+.orb {
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  margin: 40px auto;
+  border: 1px solid #367fc4;
+  background: radial-gradient(circle, #153c60, #0b1b31 65%, #080d18);
+  box-shadow: 0 0 35px #174c7c55,
+              inset 0 0 35px #2e86bd44;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  letter-spacing: 4px;
+  color: #c6eaff;
+  transition: 0.4s;
+}
+
+.orb.active {
+  box-shadow: 0 0 65px #2699e8aa,
+              inset 0 0 50px #2699e855;
+  transform: scale(1.06);
+}
+
+#status {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #72b9ed;
+  min-height: 20px;
+  margin: 20px;
+}
+
+button {
+  background: #17385a;
+  color: #d7efff;
+  border: 1px solid #397cb3;
+  padding: 14px 23px;
+  margin: 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: #24547e;
+  transform: translateY(-2px);
+}
+
+.panel {
+  background: #101a2a;
+  border: 1px solid #22334d;
+  border-radius: 12px;
+  padding: 22px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+.panel h3 {
+  color: #75b9e9;
+  font-size: 11px;
+  letter-spacing: 2px;
+  margin-top: 0;
+}
+
+#response {
+  min-height: 45px;
+  line-height: 1.7;
+  color: #d8e8fa;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #526781;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>J.A.R.V.I.S.</h1>
+  <p>JUST A RATHER VERY INTELLIGENT SYSTEM</p>
+</header>
+
+<main>
+
+  <div class="clock" id="clock">00:00:00</div>
+
+  <div class="orb" id="orb">J.A.R.V.I.S.</div>
+
+  <div id="status">SYSTEM ONLINE · AWAITING COMMAND</div>
+
+  <button onclick="startHandsFree()">ENABLE HANDS-FREE MODE</button>
+<button onclick="stopHandsFree()">DISABLE HANDS-FREE MODE</button>
+
+  <div class="panel">
+    <h3>LAST COMMAND</h3>
+    <div id="command">Awaiting your instructions...</div>
+  </div>
+
+  <div class="panel">
+    <h3>JARVIS RESPONSE</h3>
+    <div id="response">Good evening. JARVIS systems are online. How may I assist you?</div>
+  </div>
+
+</main>
+
+<footer>
+  PERSONAL ASSISTANT · VERSION 0.1
+</footer>
+
+<script>
+
+const clock = document.getElementById("clock");
+const statusText = document.getElementById("status");
+const orb = document.getElementById("orb");
+
+function updateClock() {
+  clock.textContent = new Date().toLocaleTimeString();
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+let recognition;
+let handsFreeEnabled = false;
+let awaitingCommand = false;
+let processing = false;
+let isSpeaking = false;
+let conversation = [];
+
+function startRecognition() {
+  if (!handsFreeEnabled || isSpeaking || processing) return;
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.log("Recognition is already running.");
+  }
+}
+
+function restartRecognition() {
+  if (handsFreeEnabled && !isSpeaking && !processing) {
+    setTimeout(startRecognition, 500);
+  }
+}
+
+function speak(message) {
+  speechSynthesis.cancel();
+
+  isSpeaking = true;
+
+  const speech = new SpeechSynthesisUtterance(message);
+  speech.rate = 1;
+  speech.pitch = 0.85;
+
+  speech.onend = () => {
+    isSpeaking = false;
+    processing = false;
+    restartRecognition();
+  };
+
+  speech.onerror = () => {
+    isSpeaking = false;
+    processing = false;
+    restartRecognition();
+  };
+
+  document.getElementById("response").textContent = message;
+  speechSynthesis.speak(speech);
+}
+
+
+
+async function askJarvis(message) {
+  processing = true;
+  statusText.textContent = "JARVIS IS THINKING...";
+
+  conversation.push({
+    role: "user",
+    content: message
+  });
+
+  try {
+    const command = message.replace(/^jarvis[, ]*/i, "").trim();
+
+    // 1. Remember something
+    const rememberMatch = command.match(/^remember that\s+(.+)$/i);
+
+    if (rememberMatch) {
+      const information = rememberMatch[1];
+
+      const result = await fetch(
+        "http://localhost:8765/remember",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            category: "General",
+            information: information
+          })
+        }
+      );
+
+      if (!result.ok) throw new Error("Memory save failed");
+
+      const answer = "I've saved that to my memory.";
+
+      conversation.push({ role: "assistant", content: answer });
+      document.getElementById("command").textContent = message;
+      statusText.textContent = "JARVIS RESPONDING...";
+      speak(answer);
+      return;
+    }
+
+    // 2. Open an approved application
+const openMatch = command.match(/^open\s+(.+)$/i);
+    if (openMatch) {
+      const appName = openMatch[1];
+
+      const result = await fetch(
+        "http://localhost:8765/open-app",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ app: appName })
+        }
+      );
+
+      if (!result.ok) throw new Error("App launch failed");
+
+      const answer = `Opening ${appName}.`;
+
+      conversation.push({ role: "assistant", content: answer });
+      document.getElementById("command").textContent = message;
+      statusText.textContent = "JARVIS RESPONDING...";
+      speak(answer);
+      return;
+    }
+
+    // 3. Search for files on the Desktop
+    const searchMatch = command.match(
+      /^(?:find|search for|look for)\s+(.+)$/i
+    );
+
+    if (searchMatch) {
+      const searchTerm = searchMatch[1];
+
+      const result = await fetch(
+        "http://localhost:8765/search-files",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ term: searchTerm })
+        }
+      );
+
+      if (!result.ok) throw new Error("File search failed");
+
+      const data = await result.json();
+
+      const answer = data.results.length
+        ? `I found ${data.results.length} matching files: ` +
+          data.results.map(path => path.split("/").pop()).join(", ")
+        : `I couldn't find any files matching ${searchTerm}.`;
+
+      conversation.push({ role: "assistant", content: answer });
+      document.getElementById("command").textContent = message;
+      statusText.textContent = "JARVIS RESPONDING...";
+      speak(answer);
+      return;
+    }
+
+    // 4. Retrieve saved memories
+    const memoryResponse = await fetch(
+      "http://localhost:8765/memories"
+    );
+
+    if (!memoryResponse.ok) {
+      throw new Error("Memory connection failed");
+    }
+
+    const memories = await memoryResponse.json();
+
+    const memoryContext = memories.length
+      ? memories.map(memory =>
+          `${memory.category}: ${memory.information}`
+        ).join("\n")
+      : "No saved memories yet.";
+
+    // 5. Send normal requests to Qwen
+    const response = await fetch(
+      "http://localhost:11434/api/chat",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "qwen3:1.7b",
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are JARVIS, a helpful, intelligent personal assistant. Be conversational, concise and professional. Use the following saved memories when relevant. Do not invent memories.\n\nSAVED MEMORIES:\n" +
+                memoryContext
+            },
+            ...conversation
+          ],
+          stream: false
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("AI connection failed");
+    }
+
+    const data = await response.json();
+    const answer = data.message.content.trim();
+
+    conversation.push({
+      role: "assistant",
+      content: answer
+    });
+
+    document.getElementById("command").textContent = message;
+    statusText.textContent = "JARVIS RESPONDING...";
+
+    speak(answer);
+
+  } catch (error) {
+    console.error(error);
+    statusText.textContent = "CONNECTION ERROR";
+    speak("I'm having trouble completing that request.");
+  } finally {
+    processing = false;
+  }
+}
+
+
+
+function setupRecognition() {
+  if (!SpeechRecognition) {
+    statusText.textContent =
+      "Speech recognition unavailable. Try Chrome.";
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.continuous = true;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    if (handsFreeEnabled) {
+      statusText.textContent =
+        awaitingCommand ? "LISTENING FOR YOUR COMMAND..." :
+        "LISTENING FOR HEY JARVIS...";
+      orb.classList.add("active");
+    }
+  };
+
+  recognition.onend = () => {
+    orb.classList.remove("active");
+    restartRecognition();
+  };
+
+  recognition.onresult = (event) => {
+    for (let i = event.resultIndex;
+         i < event.results.length; i++) {
+
+      if (!event.results[i].isFinal) continue;
+
+      const message =
+        event.results[i][0].transcript.trim().toLowerCase();
+
+      if (!awaitingCommand) {
+        const wakeMatch = message.match(/hey jarvis[\s,]*/i);
+
+        if (wakeMatch) {
+          awaitingCommand = true;
+
+          const remaining = message
+            .replace(/hey jarvis[\s,]*/i, "")
+            .trim();
+
+          if (remaining) {
+            awaitingCommand = false;
+            recognition.stop();
+            askJarvis(remaining);
+          } else {
+            recognition.stop();
+            speak("I'm listening. What can I do for you?");
+          }
+        }
+
+      } else {
+        awaitingCommand = false;
+        recognition.stop();
+        askJarvis(message);
+      }
+    }
+  };
+
+  recognition.onerror = (event) => {
+    console.log("Speech recognition:", event.error);
+  };
+}
+
+setupRecognition();
+
+function startHandsFree() {
+  if (!recognition) {
+    statusText.textContent = "Speech recognition unavailable.";
+    return;
+  }
+
+  handsFreeEnabled = true;
+  awaitingCommand = false;
+
+  statusText.textContent = "ACTIVATING JARVIS...";
+  startRecognition();
+}
+
+function stopHandsFree() {
+  handsFreeEnabled = false;
+  awaitingCommand = false;
+  processing = false;
+  isSpeaking = false;
+
+  if (recognition) {
+    recognition.stop();
+  }
+
+  speechSynthesis.cancel();
+
+  orb.classList.remove("active");
+  statusText.textContent = "HANDS-FREE MODE OFF";
+}
+
+</script>
+
+</body>
+</html>
